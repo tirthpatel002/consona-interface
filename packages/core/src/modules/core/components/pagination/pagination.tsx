@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react'
 import { cn } from '../../../../core/cn'
+import { safeNavigationHref } from '../../../../core/url-safety'
 import { createInterfaceComponent } from '../../../../core/component-factory'
 import { renderSlot } from '../../../../core/slot-resolver'
 import type { SlotComponents, SlotPropsMap } from '../../../../core/types'
@@ -330,7 +331,7 @@ const PaginationItemPrimitive = ({
     >
       {href ? (
         <a
-          href={href}
+          href={safeNavigationHref(href)}
           aria-current={isCurrent ? 'page' : undefined}
           aria-disabled={isDisabled || undefined}
           className={buttonClasses}

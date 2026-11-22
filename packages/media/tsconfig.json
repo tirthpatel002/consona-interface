@@ -2,7 +2,6 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": "./src",
     "paths": {
       "@consona/interface-core": [
         "../core/src/index.ts"
@@ -61,7 +60,8 @@
       "@consona/interface-navigation": [
         "../navigation/src/index.ts"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src/**/*"

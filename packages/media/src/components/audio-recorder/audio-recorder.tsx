@@ -18,7 +18,7 @@ import {
   StopIcon,
   TrashIcon,
 } from '@heroicons/react/24/solid'
-import { cn } from '@consona/interface-core'
+import { cn, safeDownloadHref } from '@consona/interface-core'
 import { createInterfaceComponent } from '@consona/interface-core'
 import { renderSlot } from '@consona/interface-core'
 import type { SlotComponents, SlotPropsMap } from '@consona/interface-core'
@@ -610,7 +610,7 @@ function AudioRecorderCardInnerPrimitive({
 
               <div className="flex items-center rounded-micro border border-border/50 bg-muted/30 p-0.5">
                 <a
-                  href={lastRecording.url}
+                  href={safeDownloadHref(lastRecording.url)}
                   download={`recording-${Date.now()}.webm`}
                   className="inline-flex size-7 items-center justify-center rounded-micro text-muted-fg hover:bg-muted hover:text-fg transition-colors"
                   title="Download recording"

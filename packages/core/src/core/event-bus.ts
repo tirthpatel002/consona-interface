@@ -34,23 +34,35 @@ export async function dispatchEventListeners(
   listeners: InterfaceEventListener[],
   payload?: any
 ): Promise<boolean> {
-  let allSuccessful = true
   for (const listener of listeners) {
     try {
       const result = await listener(payload)
-      if (result === false) {
-        allSuccessful = false
-      }
+      if (result === false) return false
     } catch (err) {
       console.error('[Consona EventBus Error] Event listener failed:', err)
     }
   }
-  return allSuccessful
+  return true
 }
 
-type EngineEventBridge = (event: string, payload?: any) => void | Promise<void>
+export type EngineEventBridge = (
+  event: string,
+  payload?: any
+) => void | boolean | Promise<void | boolean>
 
 const engineEventBridges = new Set<EngineEventBridge>()
+let activeEngineBridge: EngineEventBridge | null = null
+
+export function readActiveEngineBridge(): EngineEventBridge | null {
+  return activeEngineBridge
+}
+
+/** Sets the bridge captured by engines constructed during this render. Returns the previous bridge. */
+export function setActiveEngineBridge(bridge: EngineEventBridge | null): EngineEventBridge | null {
+  const previous = activeEngineBridge
+  activeEngineBridge = bridge
+  return previous
+}
 
 export function registerEngineEventBridge(bridge: EngineEventBridge | null): () => void {
   if (!bridge) return () => {}
@@ -61,12 +73,13 @@ export function registerEngineEventBridge(bridge: EngineEventBridge | null): () 
 }
 
 export function forwardEngineEvent(event: string, payload?: any): void {
-  engineEventBridges.forEach((bridge) => {
+  for (const bridge of engineEventBridges) {
     try {
-      void bridge(event, payload)
+      const result = bridge(event, payload)
+      if (result === false) break
     } catch (err) {
       console.error(`[Consona EventBus Error] Bridge forwarding failed for "${event}":`, err)
     }
-  })
+  }
 }
 

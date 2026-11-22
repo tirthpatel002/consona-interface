@@ -1,4 +1,4 @@
-import { forwardEngineEvent } from './event-bus'
+import { forwardEngineEvent, readActiveEngineBridge, type EngineEventBridge } from './event-bus'
 import type { StorageAdapter } from './storage'
 
 export type EngineEventListener<TPayload = any> = (payload: TPayload) => void
@@ -30,6 +30,8 @@ export abstract class BaseEngine<TState extends Record<string, any> = Record<str
   private isBatching: boolean = false
   private hasPendingNotification: boolean = false
   private storageCleanup?: () => void
+  /** Provider bridge active when this engine was constructed. Sibling trees do not receive its events. */
+  private readonly boundBridge: EngineEventBridge | null = readActiveEngineBridge()
 
   constructor(initialState: TState) {
     this.state = initialState
@@ -127,7 +129,16 @@ export abstract class BaseEngine<TState extends Record<string, any> = Record<str
         console.error(`[Consona Engine Error] Event listener for "${event}" failed:`, err)
       }
     })
-    forwardEngineEvent(event, payload)
+    const bridge = this.boundBridge
+    if (bridge) {
+      try {
+        void bridge(event, payload)
+      } catch (err) {
+        console.error(`[Consona Engine Error] Bound event bridge failed for "${event}":`, err)
+      }
+    } else {
+      forwardEngineEvent(event, payload)
+    }
   }
 
   /**

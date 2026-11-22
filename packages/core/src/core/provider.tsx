@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, type ReactNode } from 'react'
+import React, { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { ThemeProvider, ThemeContext, type ThemeConfig } from '../theme/theme-provider'
 import {
   InterfaceContext,
@@ -8,9 +8,34 @@ import {
 import {
   collectEventListeners,
   dispatchEventListeners,
+  readActiveEngineBridge,
   registerEngineEventBridge,
+  setActiveEngineBridge,
+  type EngineEventBridge,
 } from './event-bus'
 import type { InterfacePlugin } from './plugin'
+
+function RestoreEngineBridge({ previous }: { previous: EngineEventBridge | null }) {
+  setActiveEngineBridge(previous)
+  return null
+}
+
+function EngineBridgeScope({
+  bridge,
+  children,
+}: {
+  bridge: EngineEventBridge
+  children: ReactNode
+}) {
+  const previous = readActiveEngineBridge()
+  setActiveEngineBridge(bridge)
+  return (
+    <>
+      {children}
+      <RestoreEngineBridge previous={previous} />
+    </>
+  )
+}
 
 export function InterfaceProvider({
   config = {},
@@ -46,14 +71,18 @@ export function InterfaceProvider({
           ...collectEventListeners(config.events, event),
           ...allPlugins.flatMap((plugin) => collectEventListeners(plugin.events, event)),
         ]
-        await dispatchEventListeners(listeners, payload)
+        return dispatchEventListeners(listeners, payload)
       },
     }
   }, [allPlugins, config.components, config.events])
 
+  const emitRef = useRef(contextValue.emit)
+  emitRef.current = contextValue.emit
+  const bridgeRef = useRef<EngineEventBridge>((event, payload) => emitRef.current(event, payload))
+
   useEffect(() => {
-    return registerEngineEventBridge((event, payload) => contextValue.emit(event, payload))
-  }, [contextValue])
+    return registerEngineEventBridge(bridgeRef.current)
+  }, [])
 
   const wrappedContent = useMemo(() => {
     return allPlugins.reduceRight((acc, plugin) => {
@@ -78,7 +107,7 @@ export function InterfaceProvider({
 
   return (
     <InterfaceContext.Provider value={contextValue}>
-      {themed}
+      <EngineBridgeScope bridge={bridgeRef.current}>{themed}</EngineBridgeScope>
     </InterfaceContext.Provider>
   )
 }

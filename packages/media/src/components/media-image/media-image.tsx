@@ -6,7 +6,7 @@ import {
   PlayIcon,
   XMarkIcon,
 } from '@heroicons/react/24/solid'
-import { cn } from '@consona/interface-core'
+import { cn, safeMediaUrl, youtubeEmbedUrl } from '@consona/interface-core'
 import { createInterfaceComponent } from '@consona/interface-core'
 import { createCompoundContext } from '@consona/interface-core'
 import { renderSlot } from '@consona/interface-core'
@@ -148,9 +148,8 @@ function MediaPreviewPrimitive({
 }: MediaPreviewProps) {
   if (!open) return null
 
-  const embedSrc = media.youtubeId
-    ? `https://www.youtube.com/embed/${media.youtubeId}?autoplay=1&rel=0`
-    : media.src
+  const embedSrc = youtubeEmbedUrl(media.youtubeId)
+  const mediaSrc = safeMediaUrl(media.src)
 
   return (
     <div
@@ -190,7 +189,7 @@ function MediaPreviewPrimitive({
         <div className="overflow-hidden rounded-macro border border-white/10 bg-black shadow-2xl">
           {media.type === 'image' && (
             <img
-              src={media.src}
+              src={mediaSrc}
               alt={media.alt ?? ''}
               className="max-h-[80vh] w-full object-contain"
             />
@@ -198,7 +197,7 @@ function MediaPreviewPrimitive({
 
           {media.type === 'video' && (
             <video
-              src={media.src}
+              src={mediaSrc}
               poster={media.poster}
               controls
               autoPlay
@@ -207,7 +206,7 @@ function MediaPreviewPrimitive({
             />
           )}
 
-          {media.type === 'youtube' && (
+          {media.type === 'youtube' && embedSrc && (
             <iframe
               src={embedSrc}
               className="aspect-video w-full"

@@ -2,6 +2,8 @@
  * Consona Design System: Universal Token & Geometry Schema
  */
 
+import { googleFontStylesheetUrl } from '../core/url-safety'
+
 export type TokenMap = Record<string, string | number>
 
 /**
@@ -335,14 +337,14 @@ export const ACCENT_SWATCHES = [
 
 export function loadGoogleFont(fontName: string, customUrl?: string) {
   if (typeof document === 'undefined') return
-  const elementId = `consona-font-${fontName.toLowerCase().replace(/\s+/g, '-')}`
+  const href = googleFontStylesheetUrl(fontName, customUrl)
+  if (!href) return
+  const elementId = `consona-font-${fontName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   if (!document.getElementById(elementId)) {
     const link = document.createElement('link')
     link.id = elementId
     link.rel = 'stylesheet'
-    link.href =
-      customUrl ||
-      `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontName)}:wght@300;400;500;600;700;800&display=swap`
+    link.href = href
     document.head.appendChild(link)
   }
 }

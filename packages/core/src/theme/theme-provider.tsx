@@ -30,6 +30,7 @@ import {
   type TokenDescriptor,
   type ThemeExtension,
 } from './tokens'
+import { shouldLoadRemoteFonts } from '../core/url-safety'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -62,6 +63,11 @@ export interface ThemeConfig {
   tokens?: TokenMap | Partial<ThemeTokens>
   /** Custom storage key for localStorage persistence (default: 'consona-theme'). */
   storageKey?: string
+  /**
+   * Load Google font stylesheets for the active families (default: true).
+   * Set false to keep fonts local. This cannot be used to add another host.
+   */
+  loadRemoteFonts?: boolean
 }
 
 export interface ThemeContextValue {
@@ -162,6 +168,7 @@ export function ThemeProvider({
   descriptors: propDescriptors = [],
   tokens: tokenOverrides,
   storageKey = 'consona-theme',
+  loadRemoteFonts,
   children,
 }: ThemeConfig & { children: ReactNode }) {
   // 1. Mode state with synchronous initial resolution
@@ -457,9 +464,10 @@ export function ThemeProvider({
 
   // Auto-load custom fonts
   useEffect(() => {
+    if (!shouldLoadRemoteFonts(loadRemoteFonts)) return
     if (currentFontFamily) loadGoogleFont(currentFontFamily)
     if (currentFontFamilyMono) loadGoogleFont(currentFontFamilyMono)
-  }, [currentFontFamily, currentFontFamilyMono])
+  }, [currentFontFamily, currentFontFamilyMono, loadRemoteFonts])
 
   // DOM CSS Variables Injection Layer (100% Token-Driven Live Engine)
   useEffect(() => {

@@ -219,9 +219,14 @@ const PhoneFieldPrimitive = ({
     maxLength,
   })
 
+  const onE164ChangeRef = React.useRef(onE164Change)
+  onE164ChangeRef.current = onE164Change
+  const lastE164 = React.useRef<string | null>(null)
   React.useEffect(() => {
-    onE164Change?.(field.helpers.e164)
-  }, [field.helpers.e164, onE164Change])
+    if (lastE164.current === field.helpers.e164) return
+    lastE164.current = field.helpers.e164
+    onE164ChangeRef.current?.(field.helpers.e164)
+  }, [field.helpers.e164])
 
   const countrySelect = renderSlot(
     slots.country,

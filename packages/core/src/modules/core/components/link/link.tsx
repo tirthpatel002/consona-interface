@@ -5,6 +5,7 @@ import {
 } from 'react-aria-components'
 import { tv, type VariantProps } from 'tailwind-variants'
 import { cn } from '../../../../core/cn'
+import { safeNavigationHref } from '../../../../core/url-safety'
 import { createInterfaceComponent } from '../../../../core/component-factory'
 import { renderSlot } from '../../../../core/slot-resolver'
 import type { SlotComponents, SlotPropsMap } from '../../../../core/types'
@@ -92,6 +93,7 @@ const LinkPrimitive = ({
   showExternalIcon = true,
   target,
   rel,
+  href,
   slots = {},
   slotProps = {},
   children,
@@ -99,10 +101,12 @@ const LinkPrimitive = ({
 }: LinkProps) => {
   const finalTarget = isExternal ? (target || '_blank') : target
   const finalRel = isExternal ? (rel || 'noopener noreferrer') : rel
+  const safeHref = safeNavigationHref(typeof href === 'string' ? href : undefined)
 
   return (
     <RACLink
       data-slot="link"
+      href={safeHref}
       target={finalTarget}
       rel={finalRel}
       className={(values) =>

@@ -12,7 +12,7 @@ export interface InterfaceConfig {
 
 export interface InterfaceContextValue {
   getComponent: <T extends ComponentType<any>>(name: string, fallback: T) => T
-  emit: (event: string, payload?: any) => Promise<void>
+  emit: (event: string, payload?: any) => Promise<boolean>
 }
 
 export const InterfaceContext = createContext<InterfaceContextValue | null>(null)

@@ -2,6 +2,8 @@
 
 npm workspaces monorepo. UI source lives in `packages/*/src`. Registry tooling is in `tools/registry/` and writes JSON to `/registry`.
 
+Root `npm run type-check` runs `tsc -p tsconfig.json --noEmit` once over the whole project (`packages/*/src`, `tools`, and `scripts`) instead of running overlapping per-package checks; individual packages still keep their own `type-check` script for local single-package use.
+
 ## Studio
 
 Screenshots from the Consona Interface workbench (`assets/studio`).

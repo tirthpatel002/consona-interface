@@ -5,7 +5,7 @@
  * Plugins, and Subpath Modules extracted via static AST analysis.
  */
 
-import type { ComponentCategory } from '../core/types'
+import type { ComponentCategory } from '../../packages/core/src/core/types'
 
 export type { ComponentCategory }
 

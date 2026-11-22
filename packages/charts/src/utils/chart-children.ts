@@ -87,7 +87,7 @@ export function findTooltipElement(node: React.ReactNode): React.ReactElement | 
  */
 export function shouldRenderHeadlessChart(children: React.ReactNode): boolean {
   if (children == null) return false
-  const nodes = React.Children.toArray(children).filter((n) => n != null && n !== false)
+  const nodes = React.Children.toArray(children)
   if (nodes.length === 0) return false
 
   let sawLayout = false

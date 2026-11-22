@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useMemo, useCallback } from 'react'
 import { createInterfaceComponent } from '@consona/interface-core'
 import { useNavigation } from '../../context/use-navigation'
 import type { NavNode, PrefetchStrategy } from '../../engine/types'
-import { cn } from '@consona/interface-core'
+import { cn, safeNavigationHref } from '@consona/interface-core'
 
 export interface NavLinkRenderProps {
   /** Whether the link's destination route is currently active */
@@ -63,7 +63,7 @@ function NavLinkPrimitive({
     return engine.resolveNode(targetIdOrPath)
   }, [engine, targetIdOrPath])
 
-  const destinationHref = resolved?.node.href || (targetIdOrPath.startsWith('/') ? targetIdOrPath : `/${targetIdOrPath}`)
+  const destinationHref = safeNavigationHref(resolved?.node.href || (targetIdOrPath.startsWith('/') ? targetIdOrPath : `/${targetIdOrPath}`)) ?? '#'
   const destinationId = resolved?.node.id || targetIdOrPath
 
   // Calculate active matching

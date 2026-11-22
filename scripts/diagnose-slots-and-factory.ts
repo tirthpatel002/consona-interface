@@ -148,8 +148,9 @@ for (const file of files) {
 
             // Extract config.slots
             const configSlotKeys: string[] = []
-            if (callExpr.arguments.length > 0 && ts.isObjectLiteralExpression(callExpr.arguments[0])) {
-              const configObj = callExpr.arguments[0] as ts.ObjectLiteralExpression
+            const firstArg = callExpr.arguments[0]
+            if (firstArg && ts.isObjectLiteralExpression(firstArg)) {
+              const configObj = firstArg
               for (const prop of configObj.properties) {
                 if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'slots') {
                   if (ts.isObjectLiteralExpression(prop.initializer)) {

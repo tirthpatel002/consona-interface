@@ -1,26 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 const MOBILE_BREAKPOINT = 768
 
 export function useIsMobile(breakpoint: number = MOBILE_BREAKPOINT): boolean {
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return window.innerWidth < breakpoint
-  })
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const mql = window.matchMedia(`(max-width: ${breakpoint - 1}px)`)
-    const onChange = () => {
-      setIsMobile(window.innerWidth < breakpoint)
-    }
-
+  const query = `(max-width: ${breakpoint - 1}px)`
+  const subscribe = useCallback((onChange: () => void) => {
+    const mql = window.matchMedia(query)
     mql.addEventListener('change', onChange)
-    setIsMobile(window.innerWidth < breakpoint)
-
     return () => mql.removeEventListener('change', onChange)
-  }, [breakpoint])
-
-  return isMobile
+  }, [query])
+  const getSnapshot = useCallback(() => window.innerWidth < breakpoint, [breakpoint])
+  const getServerSnapshot = useCallback(() => false, [])
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }

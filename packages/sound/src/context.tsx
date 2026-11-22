@@ -61,8 +61,12 @@ export const SoundContext = createContext<SoundContextValue | null>(null)
 /**
  * Access the active Sound Engine context and reactive state (Type C Engine Hook).
  */
+export function useSoundOptional(): SoundContextValue | null {
+  return useContext(SoundContext)
+}
+
 export function useSound(): SoundContextValue {
-  const ctx = useContext(SoundContext)
+  const ctx = useSoundOptional()
   if (!ctx) {
     throw new Error('useSound must be used within a <SoundProvider>')
   }

@@ -78,4 +78,12 @@ export type { InterfaceConfig, InterfaceContextValue } from './context'
 
 // Utilities
 export { cn, mergeProps } from './cn'
+export {
+  safeNavigationHref,
+  safeDownloadHref,
+  safeMediaUrl,
+  youtubeEmbedUrl,
+  googleFontStylesheetUrl,
+  shouldLoadRemoteFonts,
+} from './url-safety'
 

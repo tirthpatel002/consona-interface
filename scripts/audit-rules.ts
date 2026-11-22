@@ -377,8 +377,9 @@ function auditComponents() {
           }
 
           let configNode: ts.ObjectLiteralExpression | undefined
-          if (callExpr.arguments.length > 0 && ts.isObjectLiteralExpression(callExpr.arguments[0])) {
-            configNode = callExpr.arguments[0] as ts.ObjectLiteralExpression
+          const firstArg = callExpr.arguments[0]
+          if (firstArg && ts.isObjectLiteralExpression(firstArg)) {
+            configNode = firstArg
           }
 
           factoryCalls.push({
@@ -705,7 +706,9 @@ function auditComponents() {
     // -------------------------------------------------------------------------
     const hardcodedPixelMatches = content.matchAll(/(?:rounded|p|m|gap|top|left|right|bottom|w|h)-\[(\d+)px\]/g)
     for (const match of hardcodedPixelMatches) {
-      const pxVal = parseInt(match[1], 10)
+      const pxStr = match[1]
+      if (!pxStr) continue
+      const pxVal = parseInt(pxStr, 10)
       if (
         pxVal > 1 &&
         pxVal !== 0 &&
@@ -737,10 +740,9 @@ function auditComponents() {
     for (const match of staticAttachmentMatches) {
       const parent = match[1]
       const child = match[2]
-      if (!attachmentsMap[parent]) {
-        attachmentsMap[parent] = []
-      }
-      attachmentsMap[parent].push(child)
+      if (!parent || !child) continue
+      const list = attachmentsMap[parent] ?? (attachmentsMap[parent] = [])
+      list.push(child)
     }
 
     for (const parentName of Object.keys(attachmentsMap)) {
@@ -756,6 +758,7 @@ function auditComponents() {
         const propsIfaceText = propsIface.getText(sourceFile)
         if (!hasChildren && !propsIfaceText.includes('children') && !propsIfaceText.includes('HTMLAttributes') && !propsIfaceText.includes('ComponentPropsWithoutRef')) {
           const { line } = sourceFile.getLineAndCharacterOfPosition(propsIface.getStart())
+          const attachedChildren = attachmentsMap[parentName] ?? []
           addViolation({
             file: path.relative(ROOT_DIR, file),
             line: line + 1,
@@ -763,7 +766,7 @@ function auditComponents() {
             rule: 'Rule C8 (Compound Composition & Children Contract)',
             category: 'structural',
             fixStrategy: 'manual',
-            message: `Compound root component '${parentName}' defines subcomponents (${attachmentsMap[parentName].join(', ')}) but '${propsIfaceName}' is missing 'children' prop definition.`,
+            message: `Compound root component '${parentName}' defines subcomponents (${attachedChildren.join(', ')}) but '${propsIfaceName}' is missing 'children' prop definition.`,
             severity: 'error',
           })
         }
@@ -945,8 +948,9 @@ function auditDocs() {
 
     // Check 4.4: Subcomponents parity with component static attachments
     const subcompMatch = content.match(/subcomponents\s*:\s*\[([^\]]+)\]/)
-    if (subcompMatch) {
-      const declaredSubcomps = subcompMatch[1]
+    const subcompList = subcompMatch?.[1]
+    if (subcompList) {
+      const declaredSubcomps = subcompList
         .split(',')
         .map((s) => s.trim().replace(/['"]/g, ''))
         .filter(Boolean)
@@ -958,8 +962,9 @@ function auditDocs() {
           (f) => path.basename(f, '.tsx') === docId && f.includes('/components/')
         )
 
-        if (compFiles.length > 0) {
-          const compContent = fs.readFileSync(compFiles[0], 'utf-8')
+        const compFile = compFiles[0]
+        if (compFile) {
+          const compContent = fs.readFileSync(compFile, 'utf-8')
           for (const sub of declaredSubcomps) {
             if (sub.includes('.')) {
               const [, child] = sub.split('.')
@@ -976,7 +981,7 @@ function auditDocs() {
                   rule: 'Docs Invariant (Compound Subcomponents Parity)',
                   category: 'structural',
                   fixStrategy: 'semi-auto',
-                  message: `Subcomponent '${sub}' is declared in doc spec but is not statically attached on the component in '${path.relative(ROOT_DIR, compFiles[0])}'.`,
+                  message: `Subcomponent '${sub}' is declared in doc spec but is not statically attached on the component in '${path.relative(ROOT_DIR, compFile)}'.`,
                   severity: 'error',
                 })
               }
@@ -1373,8 +1378,9 @@ export function runAudit() {
 
   const ruleGroups: Record<string, RuleGroupData> = {}
   for (const v of violations) {
-    if (!ruleGroups[v.ruleId]) {
-      ruleGroups[v.ruleId] = {
+    let rg = ruleGroups[v.ruleId]
+    if (!rg) {
+      rg = {
         ruleId: v.ruleId,
         ruleName: v.rule,
         category: v.category,
@@ -1385,8 +1391,8 @@ export function runAudit() {
         affectedFilesCount: 0,
         sampleFiles: [],
       }
+      ruleGroups[v.ruleId] = rg
     }
-    const rg = ruleGroups[v.ruleId]
     if (v.severity === 'error') rg.errorsCount++
     else rg.warningsCount++
     rg.total++
@@ -1541,8 +1547,10 @@ export function runAudit() {
 
   const sortedRuleGroups = Object.values(ruleGroups).sort((a, b) => {
     const stratOrder: Record<string, number> = { auto: 1, 'semi-auto': 2, manual: 3 }
-    if (stratOrder[a.fixStrategy] !== stratOrder[b.fixStrategy]) {
-      return stratOrder[a.fixStrategy] - stratOrder[b.fixStrategy]
+    const orderA = stratOrder[a.fixStrategy] ?? 99
+    const orderB = stratOrder[b.fixStrategy] ?? 99
+    if (orderA !== orderB) {
+      return orderA - orderB
     }
     return b.total - a.total
   })
@@ -1563,6 +1571,7 @@ export function runAudit() {
   const sortedModules = Object.keys(moduleHierarchy).sort()
   for (const modKey of sortedModules) {
     const mod = moduleHierarchy[modKey]
+    if (!mod) continue
     const badge = mod.errorsCount > 0 ? '❌ Action Needed' : '⚠️ Warnings Only'
     mdContent += `| [**\`${modKey}\`**](#module-${modKey.toLowerCase()}) | ${badge} | **${mod.errorsCount}** | ${mod.warningsCount} | ${mod.autoCount} | ${mod.manualCount} | **${mod.errorsCount + mod.warningsCount}** |\n`
   }
@@ -1573,12 +1582,14 @@ export function runAudit() {
 
   for (const modKey of sortedModules) {
     const mod = moduleHierarchy[modKey]
+    if (!mod) continue
     mdContent += `<a id="module-${modKey.toLowerCase()}"></a>\n`
     mdContent += `### 📦 Module: \`${modKey}\` (${mod.errorsCount} Errors, ${mod.warningsCount} Warnings)\n\n`
 
     const compKeys = Object.keys(mod.components).sort()
     for (const compKey of compKeys) {
       const comp = mod.components[compKey]
+      if (!comp) continue
       const statusBadge = comp.errorsCount > 0 ? '❌ **Fix Required**' : '⚠️ **Refactor Recommended**'
 
       mdContent += `#### Component: \`${compKey}\` — [${comp.file}](file://${path.join(ROOT_DIR, comp.file)}) (${statusBadge})\n\n`

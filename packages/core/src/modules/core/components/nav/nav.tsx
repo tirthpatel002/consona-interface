@@ -12,6 +12,7 @@ import React, {
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import { cn } from '../../../../core/cn'
+import { safeNavigationHref } from '../../../../core/url-safety'
 import { createInterfaceComponent } from '../../../../core/component-factory'
 import { createCompoundContext } from '../../../../core/context'
 import { renderSlot } from '../../../../core/slot-resolver'
@@ -968,15 +969,18 @@ const NavLinkPrimitive = ({
   isActive = false,
   children,
   onClick,
+  href,
   slots = {},
   slotProps = {},
   ...props
 }: NavbarLinkProps) => {
   const isCard = Boolean(description)
+  const safeHref = safeNavigationHref(typeof href === 'string' ? href : undefined)
 
   return (
     <a
       data-slot="nav-link"
+      href={safeHref}
       data-active={isActive}
       className={cn(
         isCard

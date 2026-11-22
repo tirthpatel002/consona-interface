@@ -10,7 +10,7 @@ import {
   Lightbulb,
   ExternalLink,
 } from 'lucide-react'
-import { Badge, Button, Separator, cn } from '@consona/interface'
+import { Badge, Button, Separator, cn, safeNavigationHref } from '@consona/interface'
 import { CodeViewer } from './code-viewer'
 
 interface MarkdownViewerProps {
@@ -79,11 +79,12 @@ function renderInline(text: string): React.ReactNode {
     // 4. Links: [text](url)
     const linkMatch = remaining.match(/^\[([^\]]+)\]\(([^)]+)\)/)
     if (linkMatch) {
-      const isExternal = linkMatch[2].startsWith('http')
+      const href = safeNavigationHref(linkMatch[2])
+      const isExternal = href?.startsWith('http')
       parts.push(
         <a
           key={`link-${keyIdx++}`}
-          href={linkMatch[2]}
+          href={href}
           target={isExternal ? '_blank' : undefined}
           rel={isExternal ? 'noopener noreferrer' : undefined}
           className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"

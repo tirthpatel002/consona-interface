@@ -63,8 +63,9 @@ if (args.includes('--json') || args.includes('-j')) {
 
 // Parse Modifiers
 const limitIdx = args.indexOf('--limit') !== -1 ? args.indexOf('--limit') : args.indexOf('-n')
-const limit = limitIdx !== -1 && args[limitIdx + 1] && !args[limitIdx + 1].startsWith('-')
-  ? parseInt(args[limitIdx + 1], 10)
+const limitArg = limitIdx !== -1 ? args[limitIdx + 1] : undefined
+const limit = limitArg && !limitArg.startsWith('-')
+  ? parseInt(limitArg, 10)
   : undefined
 
 const isList = args.includes('--list') || args.includes('-l')
