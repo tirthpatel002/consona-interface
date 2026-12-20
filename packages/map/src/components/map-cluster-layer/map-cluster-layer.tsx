@@ -38,10 +38,14 @@ export interface MapClusterLayerProps<P extends GeoJSON.GeoJsonProperties = GeoJ
   clusterRadius?: number
   /** Color scale tiers for small, medium, and large clusters */
   clusterColors?: [string, string, string]
-  /** Point count thresholds for color scale tiers (default: [100, 750]) */
+  /** Point count thresholds for color scale tiers (default: [15, 75]) */
   clusterThresholds?: [number, number]
   /** Unclustered individual point fill color */
   pointColor?: string
+  /** Optional GeoJSON feature property name containing per-point fill color */
+  pointColorProperty?: string
+  /** Optional GeoJSON feature property name containing per-point circle radius */
+  pointRadiusProperty?: string
   /** Unclustered point radius size (default: 5) */
   pointSize?: number
   /** Outer circle stroke color */
@@ -69,8 +73,10 @@ function MapClusterLayerPrimitive<P extends GeoJSON.GeoJsonProperties = GeoJSON.
   clusterMaxZoom = 14,
   clusterRadius = 50,
   clusterColors,
-  clusterThresholds = [100, 750],
+  clusterThresholds = [15, 75],
   pointColor,
+  pointColorProperty,
+  pointRadiusProperty,
   pointSize = 5,
   stroke,
   strokeWidth = 2,
@@ -113,10 +119,10 @@ function MapClusterLayerPrimitive<P extends GeoJSON.GeoJsonProperties = GeoJSON.
   useEffect(() => {
     if (!map) return
     const bump = () => setView((value) => value + 1)
-    map.on('zoom', bump)
+    map.on('zoomend', bump)
     map.on('projectiontransition', bump)
     return () => {
-      map.off('zoom', bump)
+      map.off('zoomend', bump)
       map.off('projectiontransition', bump)
     }
   }, [map])
@@ -153,14 +159,20 @@ function MapClusterLayerPrimitive<P extends GeoJSON.GeoJsonProperties = GeoJSON.
       layout: { 'text-field': '{point_count_abbreviated}', 'text-size': 11 },
       paint: { 'text-color': overlay },
     })
+    const resolvedPointColor: maplibre.ExpressionSpecification | string = pointColorProperty
+      ? ['coalesce', ['get', pointColorProperty], dot]
+      : dot
+    const resolvedPointRadius: maplibre.ExpressionSpecification | number = pointRadiusProperty
+      ? ['coalesce', ['to-number', ['get', pointRadiusProperty]], pointSize]
+      : pointSize
     map.addLayer({
       id: pointId,
       type: 'circle',
       source: sourceId,
       filter: ['!', ['has', 'point_count']],
       paint: {
-        'circle-color': dot,
-        'circle-radius': pointSize,
+        'circle-color': resolvedPointColor as never,
+        'circle-radius': resolvedPointRadius as never,
         'circle-stroke-width': strokeWidth,
         'circle-stroke-color': paintColor(stroke, overlay),
       },
@@ -186,8 +198,12 @@ function MapClusterLayerPrimitive<P extends GeoJSON.GeoJsonProperties = GeoJSON.
 
   useEffect(() => {
     if (!isLoaded || !map?.getLayer(pointId)) return
-    map.setPaintProperty(pointId, 'circle-color', dot)
-    map.setPaintProperty(pointId, 'circle-radius', pointSize)
+    const resolvedPointColor = pointColorProperty ? ['coalesce', ['get', pointColorProperty], dot] : dot
+    const resolvedPointRadius = pointRadiusProperty
+      ? ['coalesce', ['to-number', ['get', pointRadiusProperty]], pointSize]
+      : pointSize
+    map.setPaintProperty(pointId, 'circle-color', resolvedPointColor as never)
+    map.setPaintProperty(pointId, 'circle-radius', resolvedPointRadius as never)
     map.setPaintProperty(pointId, 'circle-stroke-width', strokeWidth)
     map.setPaintProperty(pointId, 'circle-stroke-color', paintColor(stroke, overlay))
     if (map.getLayer(clusterId)) {
@@ -202,7 +218,7 @@ function MapClusterLayerPrimitive<P extends GeoJSON.GeoJsonProperties = GeoJSON.
       ])
       map.setPaintProperty(clusterId, 'circle-stroke-color', overlay)
     }
-  }, [clusterId, clusterThresholds, colors, dot, isLoaded, map, overlay, pointId, pointSize, stroke, strokeWidth])
+  }, [clusterId, clusterThresholds, colors, dot, isLoaded, map, overlay, pointColorProperty, pointId, pointRadiusProperty, pointSize, stroke, strokeWidth])
 
   useEffect(() => {
     if (!isLoaded || !map || isGlobe) return
@@ -221,8 +237,12 @@ function MapClusterLayerPrimitive<P extends GeoJSON.GeoJsonProperties = GeoJSON.
       }
       if (body) return
       const source = map.getSource(sourceId) as maplibre.GeoJSONSource
-      const zoomLevel = await source.getClusterExpansionZoom(idValue)
-      map.easeTo({ center: coordinates, zoom: zoomLevel })
+      try {
+        const zoomLevel = await source.getClusterExpansionZoom(idValue)
+        map.easeTo({ center: coordinates, zoom: Math.min(17.5, zoomLevel + 0.5) })
+      } catch {
+        map.easeTo({ center: coordinates, zoom: Math.min(17, map.getZoom() + 2) })
+      }
     }
     const pointClick = (event: maplibre.MapLayerMouseEvent) => {
       const feature = event.features?.[0]
@@ -344,7 +364,7 @@ export const MapClusterLayer = createInterfaceComponent<MapClusterLayerProps<any
       data: { type: 'FeatureCollection', features: [] },
       clusterMaxZoom: 14,
       clusterRadius: 50,
-      clusterThresholds: [100, 750],
+      clusterThresholds: [15, 75],
       pointSize: 5,
       strokeWidth: 2,
     },
