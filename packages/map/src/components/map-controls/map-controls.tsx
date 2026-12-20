@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import * as maplibre from 'maplibre-gl'
 import {
   ArrowPathIcon,
   ArrowsPointingOutIcon,
@@ -53,6 +54,10 @@ export interface MapControlsProps extends React.HTMLAttributes<HTMLDivElement> {
   showFullscreen?: boolean
   /** Whether to show the auto-rotate toggle button (default: auto-detected for globes) */
   showAutoRotate?: boolean
+  /** Whether to attach a metric/imperial distance scale bar (default: false) */
+  showScale?: boolean
+  /** Unit for the scale bar when showScale is enabled (default: 'metric') */
+  scaleUnit?: 'metric' | 'imperial' | 'nautical'
   /** Callback fired with coordinates when location is retrieved */
   onLocate?: (coords: { longitude: number; latitude: number }) => void
   /** Callback fired when auto-rotate is toggled */
@@ -72,6 +77,8 @@ function MapControlsPrimitive({
   showLocate = false,
   showFullscreen = false,
   showAutoRotate,
+  showScale = false,
+  scaleUnit = 'metric',
   onLocate,
   onAutoRotateToggle,
   slots = {},
@@ -81,14 +88,56 @@ function MapControlsPrimitive({
   const { map, autoRotate, setAutoRotate, isGlobe } = useMap()
   const [locating, setLocating] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [bearing, setBearing] = useState(0)
+  const [pitch, setPitch] = useState(0)
+  const userMarkerRef = useRef<maplibre.Marker | null>(null)
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement))
     }
     document.addEventListener('fullscreenchange', handleFullscreenChange)
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])
+
+  useEffect(() => {
+    if (!map) return
+    const syncOrientation = () => {
+      setBearing(map.getBearing())
+      setPitch(map.getPitch())
+    }
+    syncOrientation()
+    map.on('rotate', syncOrientation)
+    map.on('pitch', syncOrientation)
+    return () => {
+      map.off('rotate', syncOrientation)
+      map.off('pitch', syncOrientation)
+    }
+  }, [map])
+
+  useEffect(() => {
+    if (!map || !showScale) return
+    const scaleCtrl = new maplibre.ScaleControl({ maxWidth: 100, unit: scaleUnit })
+    try {
+      map.addControl(scaleCtrl, 'bottom-left')
+    } catch {
+      /* map tearing down */
+    }
+    return () => {
+      try {
+        map.removeControl(scaleCtrl)
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [map, showScale, scaleUnit])
+
+  useEffect(() => {
+    return () => {
+      userMarkerRef.current?.remove()
+      userMarkerRef.current = null
+    }
+  }, [map])
 
   const shouldShowAutoRotate = showAutoRotate !== undefined ? showAutoRotate : isGlobe
 
@@ -98,8 +147,17 @@ function MapControlsPrimitive({
   const zoomOutIcon = renderSlot(slots.zoomOutIcon, { strokeWidth: 1.5, ...slotProps.zoomOutIcon }) ?? (
     <MinusIcon strokeWidth={1.5} />
   )
+  const isRotated = Math.abs(bearing) > 1 || pitch > 1
   const compassIcon = renderSlot(slots.compassIcon, slotProps.compassIcon) ?? (
-    <span className="font-medium text-[10px]">N</span>
+    <span
+      className="inline-flex items-center justify-center transition-transform duration-100"
+      style={{ transform: `rotate(${-bearing}deg)` }}
+    >
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <polygon points="8,1.5 11,8 8,6.8 5,8" fill={isRotated ? '#ef4444' : 'currentColor'} />
+        <polygon points="8,14.5 11,8 8,9.2 5,8" fill="currentColor" opacity="0.35" />
+      </svg>
+    </span>
   )
   const locateIcon = renderSlot(slots.locateIcon, { strokeWidth: 1.5, ...slotProps.locateIcon }) ?? (
     <ViewfinderCircleIcon strokeWidth={1.5} />
@@ -202,12 +260,22 @@ function MapControlsPrimitive({
                   longitude: pos.coords.longitude,
                   latitude: pos.coords.latitude,
                 }
-                map?.flyTo({ center: [coords.longitude, coords.latitude], zoom: 14, duration: 1200 })
+                if (map) {
+                  userMarkerRef.current?.remove()
+                  const el = document.createElement('div')
+                  el.setAttribute('aria-label', 'Your current location')
+                  el.style.cssText =
+                    'width:14px;height:14px;border-radius:9999px;background:#2563eb;border:2.5px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.24),0 2px 6px rgba(0,0,0,0.28);pointer-events:none;'
+                  userMarkerRef.current = new maplibre.Marker({ element: el })
+                    .setLngLat([coords.longitude, coords.latitude])
+                    .addTo(map)
+                  map.flyTo({ center: [coords.longitude, coords.latitude], zoom: 14, duration: 1100 })
+                }
                 onLocate?.(coords)
                 setLocating(false)
               },
               () => setLocating(false),
-              { timeout: 10_000 }
+              { timeout: 10_000, enableHighAccuracy: true }
             )
           }}
         >

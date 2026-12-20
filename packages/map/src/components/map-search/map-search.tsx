@@ -92,6 +92,7 @@ function MapSearchPrimitive({
   const [selected, setSelected] = useState<MapSearchResult | null>(null)
   const [open, setOpen] = useState(false)
   const [popoverOpen, setPopoverOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(-1)
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -120,6 +121,7 @@ function MapSearchPrimitive({
             })
         if (!controller.signal.aborted) {
           setResults(next)
+          setActiveIndex(next.length > 0 ? 0 : -1)
           setOpen(true)
         }
       } catch {
@@ -205,9 +207,9 @@ function MapSearchPrimitive({
             }
           }}
           onSubmit={() => {
-            const first = results[0]
-            if (first) {
-              pick(first)
+            const target = activeIndex >= 0 && activeIndex < results.length ? results[activeIndex] : results[0]
+            if (target) {
+              pick(target)
             }
           }}
         >
@@ -216,6 +218,19 @@ function MapSearchPrimitive({
             placeholder={placeholder}
             onFocus={() => {
               if (results.length) setOpen(true)
+            }}
+            onKeyDown={(event) => {
+              if (!open || results.length === 0) return
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                setActiveIndex((idx) => (idx + 1) % results.length)
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                setActiveIndex((idx) => (idx <= 0 ? results.length - 1 : idx - 1))
+              } else if (event.key === 'Enter' && activeIndex >= 0 && results[activeIndex]) {
+                event.preventDefault()
+                pick(results[activeIndex]!)
+              }
             }}
           />
         </SearchField>
@@ -227,15 +242,15 @@ function MapSearchPrimitive({
                 Searching
               </div>
             ) : (
-              results.map((result) => (
+              results.map((result, idx) => (
                 <button
-                  className="flex w-full cursor-pointer flex-col rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted"
+                  className={cn(
+                    'flex w-full cursor-pointer flex-col rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted',
+                    idx === activeIndex && 'bg-muted'
+                  )}
                   key={result.id}
                   type="button"
-                  onPointerDown={(event) => {
-                    event.stopPropagation()
-                    pick(result)
-                  }}
+                  onMouseEnter={() => setActiveIndex(idx)}
                   onMouseDown={(event) => {
                     event.preventDefault()
                     event.stopPropagation()

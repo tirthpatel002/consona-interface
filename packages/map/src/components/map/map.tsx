@@ -40,15 +40,7 @@ import { MapShape } from '../map-shape/map-shape'
 import { MapArc } from '../map-arc/map-arc'
 import { MapClusterLayer } from '../map-cluster-layer/map-cluster-layer'
 import { useTheme } from '@consona/interface-core'
-try {
-  if (typeof window !== 'undefined' && !maplibre.getWorkerUrl()) {
-    maplibre.setWorkerUrl(
-      `https://unpkg.com/maplibre-gl@${maplibre.getVersion()}/dist/maplibre-gl-worker.mjs`
-    )
-  }
-} catch {
-  /* bundler already wired the worker */
-}
+// Respect host bundler/CSP worker setup; never inject third-party CDN worker URLs.
 
 export const MAP_STYLES = {
   light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
