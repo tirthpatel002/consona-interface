@@ -406,7 +406,12 @@ function MapPrimitive(
 
   useEffect(() => {
     if (!instance || !styleReady || !projection) return
-    instance.setProjection(projection)
+    if (typeof instance.isStyleLoaded === 'function' && !instance.isStyleLoaded()) return
+    try {
+      instance.setProjection(projection)
+    } catch {
+      return
+    }
     if (projection.type !== 'globe') return
     try {
       instance.setSky({
